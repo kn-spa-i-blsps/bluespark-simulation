@@ -9,7 +9,8 @@ Then:
     python3 scripts/generate_dataset.py --count 500 --underwater   # with water
 
 For every photo the script:
-  1. picks a random camera pose in front of / behind the gate (random_pose),
+  1. every --per-layout photos rearranges the obstacles (random_layout), then
+     picks a target and a camera pose around it (random_pose),
   2. moves the camera there (Gazebo service set_pose),
   3. advances the paused simulation by --steps physics steps, which is exactly
      one camera frame (update_rate 10 Hz = 100 steps of 1 ms),
@@ -33,6 +34,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import cv2
@@ -60,31 +62,76 @@ UNDERWATER_BUILD = WORKSPACE / "scripts/build_underwater_camera.sh"
 UNDERWATER_RUN = WORKSPACE / "scripts/run_underwater_camera.sh"
 UNDERWATER_CONFIG = WORKSPACE / "params/underwater_camera.yaml"
 
-# Gate in worlds/dataset_pool.sdf: base at (0, 0, -2), 3.05 m wide along x,
-# 1.52 m tall, opening facing +/- y. GATE_CENTER is the middle of the frame.
-GATE_CENTER = (0.0, 0.0, -2.0 + 0.76)
+# Obstacles that can be used, by their <name> in worlds/dataset_pool.sdf.
+#   base_z   - z of the model origin [m]
+#   center_z - height of the point to aim at, above the origin [m]
+#   radius   - space the object needs around its origin, seen from above [m]
+# A new obstacle needs an entry here, otherwise it is never moved.
+OBJECTS = {
+    "gate25": {"base_z": -2.0, "center_z": 0.76, "radius": 1.6},
+}
+MAX_OBJECTS = 3           # most obstacles visible in one layout
+LAYOUT_X = (-3.0, 3.0)    # where obstacle origins may be [m]
+LAYOUT_Y = (-3.0, 3.0)
 
 # Where the camera may be. Water is between the floor (z = -2) and the surface (z = 0).
-DISTANCE = (1.0, 8.0)     # from the gate plane, along y [m]
-SIDEWAYS = (-3.0, 3.0)    # along the gate, x [m]
+CAMERA_X = (-6.0, 6.0)    # check against the pool size
+CAMERA_Y = (-8.0, 8.0)
+DISTANCE = (1.0, 8.0)     # from the target, along its local y [m]
+SIDEWAYS = (-3.0, 3.0)    # along its local x [m]
 DEPTH = (-1.8, -0.2)      # z [m]
-AIM_JITTER = (1.5, 0.6)   # look at a point up to this far from the gate centre (x, z) [m]
+AIM_JITTER = (1.5, 0.6)   # look at a point up to this far from the target centre (sideways, z) [m]
 MAX_ROLL = math.radians(10)
-EMPTY_SHARE = 0.1         # share of photos looking away (no obstacle, negative examples)
+EMPTY_SHARE = 0.1         # share of photos looking away from the target (others may be visible)
 
 
-def random_pose(rng):
-    """Return (x, y, z, roll, pitch, yaw) of a camera somewhere near the gate."""
-    side = rng.choice((-1, 1))  # in front of or behind the gate
-    x = GATE_CENTER[0] + rng.uniform(*SIDEWAYS)
-    y = GATE_CENTER[1] + side * rng.uniform(*DISTANCE)
+def random_layout(rng, uses):
+    """Return {name: (x, y, yaw)} of the obstacles shown in the next layout.
+
+    uses: {name: how many photos aimed at it so far}. The least used obstacle
+    is always included, the others are random.
+    """
+    least = min(OBJECTS, key=lambda n: (uses[n], rng.random()))
+    others = [n for n in OBJECTS if n != least]
+    extra = rng.randint(min(1, len(others)), min(MAX_OBJECTS - 1, len(others)))
+    names = [least] + rng.sample(others, extra)
+
+    for _ in range(1000):
+        layout = {}
+        for name in names:
+            x, y = rng.uniform(*LAYOUT_X), rng.uniform(*LAYOUT_Y)
+            if any(math.hypot(x - ox, y - oy) < OBJECTS[name]["radius"] + OBJECTS[o]["radius"]
+                   for o, (ox, oy, _) in layout.items()):
+                break  # overlap: start the whole layout again
+            layout[name] = (x, y, rng.uniform(-math.pi, math.pi))
+        if len(layout) == len(names):
+            return layout
+    raise SystemExit(f"Cannot place {names} without overlap. Enlarge LAYOUT_X/Y "
+                     "or lower MAX_OBJECTS.")
+
+
+def random_pose(rng, name, layout):
+    """Return (x, y, z, roll, pitch, yaw) of a camera aimed at obstacle `name`."""
+    ox, oy, oyaw = layout[name]
+    c, s = math.cos(oyaw), math.sin(oyaw)
+    center_z = OBJECTS[name]["base_z"] + OBJECTS[name]["center_z"]
+
+    for _ in range(1000):
+        side = rng.choice((-1, 1))  # in front of or behind the target
+        u, v = rng.uniform(*SIDEWAYS), side * rng.uniform(*DISTANCE)
+        x, y = ox + c * u - s * v, oy + s * u + c * v
+        if (CAMERA_X[0] <= x <= CAMERA_X[1] and CAMERA_Y[0] <= y <= CAMERA_Y[1]
+                and all(math.hypot(x - px, y - py) >= 0.5 for px, py, _ in layout.values())):
+            break
+    else:
+        raise SystemExit(f"No camera position for {name}. Check CAMERA_X/Y.")
     z = rng.uniform(*DEPTH)
 
-    # Aim at a random point around the gate centre, so the gate is not always
+    # Aim at a random point around the target centre, so it is not always
     # in the middle of the image and is sometimes cut off by the image border.
-    tx = GATE_CENTER[0] + rng.uniform(-AIM_JITTER[0], AIM_JITTER[0])
-    tz = GATE_CENTER[2] + rng.uniform(-AIM_JITTER[1], AIM_JITTER[1])
-    dx, dy, dz = tx - x, GATE_CENTER[1] - y, tz - z
+    a = rng.uniform(-AIM_JITTER[0], AIM_JITTER[0])
+    tz = center_z + rng.uniform(-AIM_JITTER[1], AIM_JITTER[1])
+    dx, dy, dz = ox + c * a - x, oy + s * a - y, tz - z
 
     # The camera looks along its own +x axis: yaw turns it left/right,
     # a positive pitch tilts it down (hence the minus sign).
@@ -155,12 +202,22 @@ class Camera:
             raise SystemExit(f"Gazebo service {service} failed. "
                              "Is worlds/dataset_pool.sdf running?")
 
-    def move(self, x, y, z, roll, pitch, yaw):
-        pose = Pose(name=CAMERA)
+    def move(self, x, y, z, roll, pitch, yaw, name=CAMERA):
+        """Move a model (by default the camera)."""
+        pose = Pose(name=name)
         pose.position.x, pose.position.y, pose.position.z = x, y, z
         o = pose.orientation
         o.x, o.y, o.z, o.w = quaternion(roll, pitch, yaw)
         self._call("set_pose", pose, Pose)
+
+    def apply_layout(self, layout):
+        """Place the obstacles of the layout, move all the others far away."""
+        for i, name in enumerate(OBJECTS):
+            if name in layout:
+                x, y, yaw = layout[name]
+                self.move(x, y, OBJECTS[name]["base_z"], 0, 0, yaw, name=name)
+            else:
+                self.move(1000.0 + 10 * i, 1000.0, -50.0, 0, 0, 0, name=name)
 
     def take_photo(self, steps, timeout=30.0, retry=3.0):
         """Run one camera frame of simulation; return its (boxes, image).
@@ -245,9 +302,9 @@ def next_number():
     return max(numbers, default=-1) + 1
 
 
-def save_frame(number, boxes, image):
+def save_frame(number, boxes, image, layout_id):
     """Save one frame in the layout scripts/convert_to_yolo.py reads."""
-    for folder in ("images", "boxes"):
+    for folder in ("images", "boxes", "layouts"):
         (RAW_DIR / folder).mkdir(parents=True, exist_ok=True)
     if not cv2.imwrite(str(RAW_DIR / f"images/image_{number:07d}.png"), image):
         raise SystemExit(f"Cannot write images to {RAW_DIR}")
@@ -255,6 +312,8 @@ def save_frame(number, boxes, image):
     for label, x0, y0, x1, y1 in boxes:
         lines.append(f"{label},{(x0 + x1) / 2:.6f},{(y0 + y1) / 2:.6f},"
                      f"{x1 - x0:.6f},{y1 - y0:.6f}")
+    # Photos of one layout must end up in the same train/val split.
+    (RAW_DIR / f"layouts/layout_{number:07d}.txt").write_text(layout_id + "\n")
     # Written after the image: a boxes file always has its image.
     (RAW_DIR / f"boxes/boxes_{number:07d}.csv").write_text("\n".join(lines) + "\n")
 
@@ -268,16 +327,28 @@ def main():
                         help="physics steps per photo = one camera frame (default 100)")
     parser.add_argument("--seed", type=int, default=None,
                         help="random seed, to get the same poses again")
+    parser.add_argument("--per-layout", type=int, default=10,
+                        help="photos before the obstacles are rearranged")
     args = parser.parse_args()
+    if args.per_layout < 1:
+        parser.error("--per-layout must be at least 1")
 
     rng = random.Random(args.seed)
     underwater, config_path = start_underwater() if args.underwater else (None, None)
     try:
         camera = Camera(UNDERWATER_TOPIC if underwater else f"{RGBD_TOPIC}/image", underwater)
         first = next_number()
+        uses = dict.fromkeys(OBJECTS, 0)
+        run_id = uuid.uuid4().hex[:8]  # not from the seed: unique in every run
         for i in range(args.count):
-            camera.move(*random_pose(rng))
-            save_frame(first + i, *camera.take_photo(args.steps))
+            if i % args.per_layout == 0:
+                layout = random_layout(rng, uses)
+                layout_id = f"{run_id}-{i // args.per_layout}"
+                camera.apply_layout(layout)
+            target = min(layout, key=lambda n: (uses[n], rng.random()))
+            uses[target] += 1
+            camera.move(*random_pose(rng, target, layout))
+            save_frame(first + i, *camera.take_photo(args.steps), layout_id)
             print(f"\r{i + 1}/{args.count} photos", end="", flush=True)
     finally:
         if underwater:
