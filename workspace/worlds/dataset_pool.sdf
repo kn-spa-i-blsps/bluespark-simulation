@@ -43,13 +43,88 @@
       <pose>0 0 0 0 0 0</pose>
     </include>
 
-    <!-- Obstacles. Pose must match GATE_CENTER in scripts/generate_dataset.py. -->
+    <!-- Obstacles. Their poses are set by scripts/generate_dataset.py (OBJECTS). -->
     <include>
       <name>gate25</name>
       <uri>model://robosub25_gate</uri>
       <pose>0 0 -2 0 0 0</pose>
       <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
         <label>0</label>  <!-- class 0: gate -->
+      </plugin>
+    </include>
+
+    <!-- Slalom: 9 pipes, each its own model (own box). Parked far away; the
+         generator places them as a group (SLALOM_PARTS in generate_dataset.py). -->
+    <include>
+      <name>slalom_p0</name>
+      <uri>model://slalom_pipe_white</uri>
+      <pose>1000 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>2</label>  <!-- class 2: slalom_white -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p1</name>
+      <uri>model://slalom_pipe_red</uri>
+      <pose>1010 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>1</label>  <!-- class 1: slalom_red -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p2</name>
+      <uri>model://slalom_pipe_white</uri>
+      <pose>1020 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>2</label>  <!-- class 2: slalom_white -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p3</name>
+      <uri>model://slalom_pipe_white</uri>
+      <pose>1030 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>2</label>  <!-- class 2: slalom_white -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p4</name>
+      <uri>model://slalom_pipe_red</uri>
+      <pose>1040 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>1</label>  <!-- class 1: slalom_red -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p5</name>
+      <uri>model://slalom_pipe_white</uri>
+      <pose>1050 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>2</label>  <!-- class 2: slalom_white -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p6</name>
+      <uri>model://slalom_pipe_white</uri>
+      <pose>1060 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>2</label>  <!-- class 2: slalom_white -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p7</name>
+      <uri>model://slalom_pipe_red</uri>
+      <pose>1070 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>1</label>  <!-- class 1: slalom_red -->
+      </plugin>
+    </include>
+    <include>
+      <name>slalom_p8</name>
+      <uri>model://slalom_pipe_white</uri>
+      <pose>1080 1000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>2</label>  <!-- class 2: slalom_white -->
       </plugin>
     </include>
 

@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <model name="slalom_pipe_red">
+    <static>true</static>
+    <link name="pipe">
+      <visual name="visual">
+        <pose>0 0 0.45 0 0 0</pose>
+        <geometry><cylinder><radius>0.02</radius><length>0.9</length></cylinder></geometry>
+        <material>
+          <ambient>1 0 0 1</ambient>
+          <diffuse>1 0 0 1</diffuse>
+        </material>
+      </visual>
+      <collision name="collision">
+        <pose>0 0 0.45 0 0 0</pose>
+        <geometry><cylinder><radius>0.02</radius><length>0.9</length></cylinder></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

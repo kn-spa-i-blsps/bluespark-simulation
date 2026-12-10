@@ -87,7 +87,8 @@ a real-time Gazebo Transport post-processing node (`underwater_camera_proc`):
 
 ## Object detection dataset
 
-`worlds/dataset_pool.sdf` has the pool, the gate (labelled as class 0) and a free
+`worlds/dataset_pool.sdf` has the pool, the gate (class 0), the slalom pipes (red: 1,
+white: 2) and a free
 camera, without the drone. `scripts/generate_dataset.py` moves the camera to
 random poses and saves an image with the 2D boxes of the labelled objects for
 each pose; `scripts/convert_to_yolo.py` turns them into a YOLO dataset.
@@ -106,9 +107,13 @@ each pose; `scripts/convert_to_yolo.py` turns them into a YOLO dataset.
    Result in `workspace/dataset/yolo`.
 
 Notes:
+- Every `--per-layout` photos (default 10) the obstacles are rearranged
+  (`random_layout`) and the camera aims at the one photographed least so far.
+  The photos of one layout all go to train or all to val in `convert_to_yolo.py`.
 - New obstacle: include it in `dataset_pool.sdf` with a Label system (next class
-  id) and add its name to `CLASS_NAMES` in `convert_to_yolo.py`. For now the
-  camera aims only at the gate (`random_pose`), so keep new obstacles near it.
+  id), add its name to `CLASS_NAMES` in `convert_to_yolo.py` and an entry to
+  `OBJECTS` in `generate_dataset.py`. Parts that need their own class (like the
+  slalom pipes) must be separate models.
 - Camera pose ranges are set at the top of `generate_dataset.py`.
 - `workspace/dataset/` is in `.gitignore`.
 

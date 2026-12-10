@@ -21,7 +21,7 @@ import struct
 from pathlib import Path
 
 # Class names, indexed by the Gazebo label (Label system in worlds/dataset_pool.sdf).
-CLASS_NAMES = ["gate"]
+CLASS_NAMES = ["gate", "slalom_red", "slalom_white"]
 
 DATASET_DIR = Path.home() / "workspace/dataset"
 

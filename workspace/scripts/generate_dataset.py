@@ -66,9 +66,23 @@ UNDERWATER_CONFIG = WORKSPACE / "params/underwater_camera.yaml"
 #   base_z   - z of the model origin [m]
 #   center_z - height of the point to aim at, above the origin [m]
 #   radius   - space the object needs around its origin, seen from above [m]
+#   distance - (min, max) distance of the camera from the object [m], optional
+#   parts    - for an obstacle made of several models: {model name: (dx, dy)},
+#              the offsets from the group centre in the group's own frame [m]
+#              (each part is a separate model, because it needs its own box)
 # A new obstacle needs an entry here, otherwise it is never moved.
+
+# The slalom: 9 pipes in 3 rows, red in the middle of each row (the positions
+# of the pipes of the Fuel model robosub25_slalom, around the middle of the group).
+SLALOM_PARTS = {
+    "slalom_p0": (-1.5, -2.0), "slalom_p1": (0.0, -2.0), "slalom_p2": (1.5, -2.0),
+    "slalom_p3": (-2.0, 0.0), "slalom_p4": (-0.5, 0.0), "slalom_p5": (1.0, 0.0),
+    "slalom_p6": (-1.0, 2.0), "slalom_p7": (0.5, 2.0), "slalom_p8": (2.0, 2.0),
+}
 OBJECTS = {
     "gate25": {"base_z": -2.0, "center_z": 0.76, "radius": 1.6},
+    "slalom": {"base_z": -2.0, "center_z": 0.45, "radius": 3.0,
+               "distance": (3.0, 9.0), "parts": SLALOM_PARTS},
 }
 MAX_OBJECTS = 3           # most obstacles visible in one layout
 LAYOUT_X = (-3.0, 3.0)    # where obstacle origins may be [m]
@@ -85,6 +99,15 @@ MAX_ROLL = math.radians(10)
 EMPTY_SHARE = 0.1         # share of photos looking away from the target (others may be visible)
 
 
+def part_points(name, pose):
+    """World (x, y) of every model of obstacle `name`, placed at pose (x, y, yaw)."""
+    ox, oy, oyaw = pose
+    c, s = math.cos(oyaw), math.sin(oyaw)
+    parts = OBJECTS[name].get("parts") or {name: (0.0, 0.0)}
+    return {model: (ox + c * dx - s * dy, oy + s * dx + c * dy)
+            for model, (dx, dy) in parts.items()}
+
+
 def random_layout(rng, uses):
     """Return {name: (x, y, yaw)} of the obstacles shown in the next layout.
 
@@ -93,7 +116,7 @@ def random_layout(rng, uses):
     """
     least = min(OBJECTS, key=lambda n: (uses[n], rng.random()))
     others = [n for n in OBJECTS if n != least]
-    extra = rng.randint(min(1, len(others)), min(MAX_OBJECTS - 1, len(others)))
+    extra = rng.randint(0, min(MAX_OBJECTS - 1, len(others)))
     names = [least] + rng.sample(others, extra)
 
     for _ in range(1000):
@@ -114,14 +137,16 @@ def random_pose(rng, name, layout):
     """Return (x, y, z, roll, pitch, yaw) of a camera aimed at obstacle `name`."""
     ox, oy, oyaw = layout[name]
     c, s = math.cos(oyaw), math.sin(oyaw)
+    distance = OBJECTS[name].get("distance", DISTANCE)
+    obstacles = [p for n, pose in layout.items() for p in part_points(n, pose).values()]
     center_z = OBJECTS[name]["base_z"] + OBJECTS[name]["center_z"]
 
     for _ in range(1000):
         side = rng.choice((-1, 1))  # in front of or behind the target
-        u, v = rng.uniform(*SIDEWAYS), side * rng.uniform(*DISTANCE)
+        u, v = rng.uniform(*SIDEWAYS), side * rng.uniform(*distance)
         x, y = ox + c * u - s * v, oy + s * u + c * v
         if (CAMERA_X[0] <= x <= CAMERA_X[1] and CAMERA_Y[0] <= y <= CAMERA_Y[1]
-                and all(math.hypot(x - px, y - py) >= 0.5 for px, py, _ in layout.values())):
+                and all(math.hypot(x - px, y - py) >= 0.5 for px, py in obstacles)):
             break
     else:
         raise SystemExit(f"No camera position for {name}. Check CAMERA_X/Y.")
@@ -212,12 +237,14 @@ class Camera:
 
     def apply_layout(self, layout):
         """Place the obstacles of the layout, move all the others far away."""
-        for i, name in enumerate(OBJECTS):
+        for i, (name, obj) in enumerate(OBJECTS.items()):
             if name in layout:
-                x, y, yaw = layout[name]
-                self.move(x, y, OBJECTS[name]["base_z"], 0, 0, yaw, name=name)
+                yaw = layout[name][2]
+                for model, (x, y) in part_points(name, layout[name]).items():
+                    self.move(x, y, obj["base_z"], 0, 0, yaw, name=model)
             else:
-                self.move(1000.0 + 10 * i, 1000.0, -50.0, 0, 0, 0, name=name)
+                for j, model in enumerate(obj.get("parts") or [name]):
+                    self.move(1000.0 + 10 * i, 1000.0 + 10 * j, -50.0, 0, 0, 0, name=model)
 
     def take_photo(self, steps, timeout=30.0, retry=3.0):
         """Run one camera frame of simulation; return its (boxes, image).
