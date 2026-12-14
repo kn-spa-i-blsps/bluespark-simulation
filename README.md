@@ -87,9 +87,22 @@ a real-time Gazebo Transport post-processing node (`underwater_camera_proc`):
 
 ## Object detection dataset
 
-`worlds/dataset_pool.sdf` has the pool, the gate (class 0), the slalom pipes (red: 1,
-white: 2) and a free
-camera, without the drone. `scripts/generate_dataset.py` moves the camera to
+`worlds/dataset_pool.sdf` has the pool, the RoboSub objects and a free camera,
+without the drone. The labelled classes are:
+
+| id | class |
+|----|-------|
+| 0 | gate |
+| 1 | slalom_red |
+| 2 | slalom_white |
+| 3 | bin |
+| 4 | torpedo_panel (v1 and v2) |
+| 5 | octagon |
+| 6 | collection_table |
+| 7 | bottle |
+| 8 | ladle |
+
+`scripts/generate_dataset.py` moves the camera to
 random poses and saves an image with the 2D boxes of the labelled objects for
 each pose; `scripts/convert_to_yolo.py` turns them into a YOLO dataset.
 
