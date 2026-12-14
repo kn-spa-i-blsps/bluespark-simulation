@@ -67,6 +67,8 @@ UNDERWATER_CONFIG = WORKSPACE / "params/underwater_camera.yaml"
 #   center_z - height of the point to aim at, above the origin [m]
 #   radius   - space the object needs around its origin, seen from above [m]
 #   distance - (min, max) distance of the camera from the object [m], optional
+#   keepout  - the camera stays this far from the origin of every part [m], default 0.5
+#   aim_jitter - (sideways, vertical) how far from the centre the camera may aim [m], optional
 #   parts    - for an obstacle made of several models: {model name: (dx, dy)},
 #              the offsets from the group centre in the group's own frame [m]
 #              (each part is a separate model, because it needs its own box)
@@ -83,6 +85,26 @@ OBJECTS = {
     "gate25": {"base_z": -2.0, "center_z": 0.76, "radius": 1.6},
     "slalom": {"base_z": -2.0, "center_z": 0.45, "radius": 3.0,
                "distance": (3.0, 9.0), "parts": SLALOM_PARTS},
+    # Bin: 0.30 x 0.61 m, 0.15 m tall, origin at the floor of the bin.
+    "bin": {"base_z": -1.99, "center_z": 0.08, "radius": 0.6,
+            "distance": (1.0, 5.0), "aim_jitter": (0.6, 0.3), "keepout": 0.7},
+    # Torpedo boards: 0.6 x 0.6 m, between 0.5 and 1.1 m above the origin (floor).
+    "torpedo_v1": {"base_z": -2.0, "center_z": 0.8, "radius": 0.5,
+                   "distance": (1.5, 6.0), "aim_jitter": (0.6, 0.4), "keepout": 0.6},
+    "torpedo_v2": {"base_z": -2.0, "center_z": 0.8, "radius": 0.5,
+                   "distance": (1.5, 6.0), "aim_jitter": (0.6, 0.4), "keepout": 0.6},
+    # Octagon: ring 2.74 m across at the surface (z = 0), pictures 0.2 m below it.
+    # The camera stays 3 m or more from the centre, so never inside a picture.
+    "octagon": {"base_z": 0.0, "center_z": -0.2, "radius": 1.6,
+                "distance": (3.0, 9.0), "aim_jitter": (0.8, 0.3), "keepout": 1.8},
+    # Table: 1.18 x 0.66 m, origin on the table top, legs 0.86 m below it.
+    "table": {"base_z": -1.14, "center_z": -0.3, "radius": 0.8,
+              "distance": (1.5, 6.0), "aim_jitter": (0.8, 0.4), "keepout": 0.9},
+    # Small objects lying on the floor: close photos only, they get tiny quickly.
+    "bottle": {"base_z": -1.97, "center_z": 0.0, "radius": 0.3,
+               "distance": (0.8, 3.5), "aim_jitter": (0.3, 0.15)},
+    "ladle": {"base_z": -1.973, "center_z": 0.0, "radius": 0.3,
+              "distance": (0.8, 3.5), "aim_jitter": (0.3, 0.15)},
 }
 MAX_OBJECTS = 3           # most obstacles visible in one layout
 LAYOUT_X = (-3.0, 3.0)    # where obstacle origins may be [m]
@@ -119,18 +141,20 @@ def random_layout(rng, uses):
     extra = rng.randint(0, min(MAX_OBJECTS - 1, len(others)))
     names = [least] + rng.sample(others, extra)
 
-    for _ in range(1000):
-        layout = {}
-        for name in names:
-            x, y = rng.uniform(*LAYOUT_X), rng.uniform(*LAYOUT_Y)
-            if any(math.hypot(x - ox, y - oy) < OBJECTS[name]["radius"] + OBJECTS[o]["radius"]
-                   for o, (ox, oy, _) in layout.items()):
-                break  # overlap: start the whole layout again
-            layout[name] = (x, y, rng.uniform(-math.pi, math.pi))
-        if len(layout) == len(names):
-            return layout
-    raise SystemExit(f"Cannot place {names} without overlap. Enlarge LAYOUT_X/Y "
-                     "or lower MAX_OBJECTS.")
+    while True:
+        for _ in range(300):
+            layout = {}
+            for name in names:
+                x, y = rng.uniform(*LAYOUT_X), rng.uniform(*LAYOUT_Y)
+                if any(math.hypot(x - ox, y - oy) < OBJECTS[name]["radius"] + OBJECTS[o]["radius"]
+                       for o, (ox, oy, _) in layout.items()):
+                    break  # overlap: start the whole layout again
+                layout[name] = (x, y, rng.uniform(-math.pi, math.pi))
+            if len(layout) == len(names):
+                return layout
+        if len(names) == 1:
+            raise SystemExit(f"Cannot place {names[0]}. Check LAYOUT_X/Y and its radius.")
+        names.pop()  # too crowded: leave out the last of the extra obstacles
 
 
 def random_pose(rng, name, layout):
@@ -138,7 +162,9 @@ def random_pose(rng, name, layout):
     ox, oy, oyaw = layout[name]
     c, s = math.cos(oyaw), math.sin(oyaw)
     distance = OBJECTS[name].get("distance", DISTANCE)
-    obstacles = [p for n, pose in layout.items() for p in part_points(n, pose).values()]
+    jitter = OBJECTS[name].get("aim_jitter", AIM_JITTER)
+    obstacles = [(px, py, OBJECTS[n].get("keepout", 0.5)) for n, pose in layout.items()
+                 for px, py in part_points(n, pose).values()]
     center_z = OBJECTS[name]["base_z"] + OBJECTS[name]["center_z"]
 
     for _ in range(1000):
@@ -146,7 +172,7 @@ def random_pose(rng, name, layout):
         u, v = rng.uniform(*SIDEWAYS), side * rng.uniform(*distance)
         x, y = ox + c * u - s * v, oy + s * u + c * v
         if (CAMERA_X[0] <= x <= CAMERA_X[1] and CAMERA_Y[0] <= y <= CAMERA_Y[1]
-                and all(math.hypot(x - px, y - py) >= 0.5 for px, py in obstacles)):
+                and all(math.hypot(x - px, y - py) >= k for px, py, k in obstacles)):
             break
     else:
         raise SystemExit(f"No camera position for {name}. Check CAMERA_X/Y.")
@@ -154,8 +180,8 @@ def random_pose(rng, name, layout):
 
     # Aim at a random point around the target centre, so it is not always
     # in the middle of the image and is sometimes cut off by the image border.
-    a = rng.uniform(-AIM_JITTER[0], AIM_JITTER[0])
-    tz = center_z + rng.uniform(-AIM_JITTER[1], AIM_JITTER[1])
+    a = rng.uniform(-jitter[0], jitter[0])
+    tz = center_z + rng.uniform(-jitter[1], jitter[1])
     dx, dy, dz = ox + c * a - x, oy + s * a - y, tz - z
 
     # The camera looks along its own +x axis: yaw turns it left/right,
@@ -364,6 +390,10 @@ def main():
     underwater, config_path = start_underwater() if args.underwater else (None, None)
     try:
         camera = Camera(UNDERWATER_TOPIC if underwater else f"{RGBD_TOPIC}/image", underwater)
+        # The first frames after the start are often dark or black (the renderer
+        # is not ready yet): take two and drop them.
+        for _ in range(2):
+            camera.take_photo(args.steps)
         first = next_number()
         uses = dict.fromkeys(OBJECTS, 0)
         run_id = uuid.uuid4().hex[:8]  # not from the seed: unique in every run

@@ -128,6 +128,65 @@
       </plugin>
     </include>
 
+    <!-- More obstacles, all parked far away; the generator places them (OBJECTS in
+         generate_dataset.py). The two torpedo boards are the same class. -->
+    <include>
+      <name>bin</name>
+      <uri>model://robosub25_bin</uri>
+      <pose>1010 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>3</label>  <!-- class 3: bin -->
+      </plugin>
+    </include>
+    <include>
+      <name>torpedo_v1</name>
+      <uri>model://robosub25_torpedo_panel_v1</uri>
+      <pose>1020 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>4</label>  <!-- class 4: torpedo_panel -->
+      </plugin>
+    </include>
+    <include>
+      <name>torpedo_v2</name>
+      <uri>model://robosub25_torpedo_panel_v2</uri>
+      <pose>1030 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>4</label>  <!-- class 4: torpedo_panel -->
+      </plugin>
+    </include>
+    <include>
+      <name>octagon</name>
+      <uri>model://robosub25_octagon</uri>
+      <pose>1040 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>5</label>  <!-- class 5: octagon -->
+      </plugin>
+    </include>
+    <include>
+      <name>table</name>
+      <uri>model://robosub25_collection_table</uri>
+      <pose>1050 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>6</label>  <!-- class 6: collection_table -->
+      </plugin>
+    </include>
+    <include>
+      <name>bottle</name>
+      <uri>model://dataset_bottle</uri>
+      <pose>1060 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>7</label>  <!-- class 7: bottle -->
+      </plugin>
+    </include>
+    <include>
+      <name>ladle</name>
+      <uri>model://dataset_ladle</uri>
+      <pose>1070 2000 -50 0 0 0</pose>
+      <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
+        <label>8</label>  <!-- class 8: ladle -->
+      </plugin>
+    </include>
+
     <!-- Moved by scripts/generate_dataset.py; this is only the start pose -->
     <include>
       <name>dataset_camera</name>

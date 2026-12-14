@@ -1,0 +1,222 @@
+<?xml version="1.0"?>
+<sdf version="1.11">
+    <model name="robosub_bin_earth">
+        <static>1</static>
+        <!-- Bin rim (from robosub_bin) -->
+        <link name="rim">
+            <visual name="edge1">
+                <pose>0.2286 0 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.1524 0.6096 0.01</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>1 1 1 1</ambient>
+                    <diffuse>1 1 1 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="edge1_collide">
+                <pose>0.2286 0 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.1524 0.6096 0.01</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="edge2">
+                <pose>-0.2286 0 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.1524 0.6096 0.01</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>1 1 1 1</ambient>
+                    <diffuse>1 1 1 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="edge2_collide">
+                <pose>-0.2286 0 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.1524 0.6096 0.01</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="edge3">
+                <pose>0 0.381 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.6096 0.1524 0.01</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>1 1 1 1</ambient>
+                    <diffuse>1 1 1 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="edge3_collide">
+                <pose>0 0.381 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.6096 0.1524 0.01</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="edge4">
+                <pose>0 -0.381 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.6096 0.1524 0.01</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>1 1 1 1</ambient>
+                    <diffuse>1 1 1 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="edge4_collide">
+                <pose>0 -0.381 0.1524 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.6096 0.1524 0.01</size>
+                    </box>
+                </geometry>
+            </collision>
+        </link>
+        <!-- Bin body (from robosub_bin); FlatBlack script replaced with plain black material -->
+        <link name="bin">
+            <visual name="bottom">
+                <pose>0 0 0 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.3048 0.6096 0.02</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>0 0 0 1</ambient>
+                    <diffuse>0 0 0 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="bottom_collide">
+                <pose>0 0 0 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.3048 0.6096 0.02</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="side1">
+                <pose>0.1524 0 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.02 0.6096 0.1524</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>0 0 0 1</ambient>
+                    <diffuse>0 0 0 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="side1_collide">
+                <pose>0.1524 0 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.02 0.6096 0.1524</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="side2">
+                <pose>-0.1524 0 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.02 0.6096 0.1524</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>0 0 0 1</ambient>
+                    <diffuse>0 0 0 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="side2_collide">
+                <pose>-0.1524 0 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.02 0.6096 0.1524</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="side3">
+                <pose>0 0.3048 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.3048 0.02 0.1524</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>0 0 0 1</ambient>
+                    <diffuse>0 0 0 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="side3_collide">
+                <pose>0 0.3048 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.3048 0.02 0.1524</size>
+                    </box>
+                </geometry>
+            </collision>
+            <visual name="side4">
+                <pose>0 -0.3048 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.3048 0.02 0.1524</size>
+                    </box>
+                </geometry>
+                <material>
+                    <ambient>0 0 0 1</ambient>
+                    <diffuse>0 0 0 1</diffuse>
+                    <specular>0.1 0.1 0.1 1</specular>
+                </material>
+            </visual>
+            <collision name="side4_collide">
+                <pose>0 -0.3048 0.0762 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.3048 0.02 0.1524</size>
+                    </box>
+                </geometry>
+            </collision>
+        </link>
+        <!-- Info image box (texture inlined) -->
+        <link name="box_info">
+            <visual name="box_info_vis">
+                <pose>0 0 0.01 0 0 1.5707</pose>
+                <geometry>
+                    <box>
+                        <size>0.6096 0.3048 0.02</size>
+                    </box>
+                </geometry>
+                <material>
+                    <diffuse>1.0 1.0 1.0</diffuse>
+                    <specular>1.0 1.0 1.0</specular>
+                    <pbr>
+                        <metal>
+                            <albedo_map>materials/textures/Task03_DropBRUVS.png</albedo_map>
+                            <emissive_map>materials/textures/Task03_DropBRUVS.png</emissive_map>
+                        </metal>
+                    </pbr>
+                </material>
+            </visual>
+        </link>
+    </model>
+</sdf>
