@@ -21,7 +21,8 @@ import struct
 from pathlib import Path
 
 # Class names, indexed by the Gazebo label (Label system in worlds/dataset_pool.sdf).
-CLASS_NAMES = ["gate"]
+CLASS_NAMES = ["gate", "slalom_red", "slalom_white", "bin", "torpedo_panel", "octagon",
+               "collection_table", "bottle", "ladle"]
 
 DATASET_DIR = Path.home() / "workspace/dataset"
 
@@ -47,7 +48,7 @@ def yolo_line(box, width, height):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    parser.add_argument("--val", type=float, default=0.2, help="share of photos for validation")
+    parser.add_argument("--val", type=float, default=0.2, help="share of layouts for validation")
     parser.add_argument("--min-px", type=float, default=4,
                         help="skip images with a box smaller than this in both width and height")
     parser.add_argument("--seed", type=int, default=0, help="seed of the train/val split")
@@ -64,15 +65,27 @@ def main():
         if not boxes_csv.exists():
             no_boxes += 1  # image saved without its boxes (generate_dataset.py stopped in between)
             continue
-        frames.append((image, read_boxes(boxes_csv)))
+        layout_file = raw / "layouts" / image.name.replace("image_", "layout_").replace(".png", ".txt")
+        if not layout_file.exists():
+            raise SystemExit(f"No layout id for {image.name} (made by the old generator?). "
+                             "Move dataset/raw away and generate again.")
+        frames.append((image, read_boxes(boxes_csv), layout_file.read_text().strip()))
 
     # A label without a class name cannot go into the labels, but the object is
     # in the images: YOLO would learn it as background. Stop before writing anything.
-    unknown = sorted({box[0] for _, boxes in frames for box in boxes
+    unknown = sorted({box[0] for _, boxes, _ in frames for box in boxes
                       if not 0 <= box[0] < len(CLASS_NAMES)})
     if unknown:
         raise SystemExit(f"Labels {unknown} have no class name. Add them to CLASS_NAMES in "
                          "scripts/convert_to_yolo.py (index = label in worlds/dataset_pool.sdf).")
+
+    # Split whole layouts, so nearly identical scenes are not in both train and val.
+    layouts = sorted({layout for _, _, layout in frames})
+    if len(layouts) < 2:
+        raise SystemExit("Need photos of at least 2 layouts for a train/val split.")
+    random.Random(args.seed).shuffle(layouts)
+    n_val = min(len(layouts) - 1, max(1, round(len(layouts) * args.val)))
+    val_layouts = set(layouts[:n_val])
 
     if out.exists():
         shutil.rmtree(out)  # always rebuild from raw, so no stale files stay behind
@@ -81,11 +94,9 @@ def main():
         for split in ("train", "val"):
             (out / kind / split).mkdir(parents=True)
 
-    random.Random(args.seed).shuffle(frames)
-    n_val = round(len(frames) * args.val)
     counts = {"train": 0, "val": 0, "boxes": 0, "small": 0}
 
-    for i, (image, boxes) in enumerate(frames):
+    for image, boxes, layout in frames:
         # A box too small to learn from (an object far away or almost all
         # hidden) is not just left out: the object is still in the image, and
         # without its label YOLO would learn it as background. So the whole
@@ -94,7 +105,7 @@ def main():
         if any(w < args.min_px and h < args.min_px for _, _, _, w, h in boxes):
             counts["small"] += 1
             continue
-        split = "val" if i < n_val else "train"
+        split = "val" if layout in val_layouts else "train"
         size = png_size(image)
         lines = [yolo_line(box, *size) for box in boxes]
 
